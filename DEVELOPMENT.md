@@ -79,6 +79,20 @@ The normal `nils-cli-release` repository dispatch runs
 `.github/workflows/update-nils-cli-formula.yml`, which generates the formula,
 runs `brew test`, commits the bump, and creates the tap release.
 
+The macOS brew test runs on `macos-latest`. If that job ends `cancelled`, which
+is how GitHub reports a hosted job that never got a runner (a job timeout reads
+the same), a fallback job runs it on a self-hosted runner selected by the labels
+`self-hosted, macOS, ARM64, brew-test`. A release needs the Linux test and one
+passing macOS test. After a fallback the run still shows the cancelled hosted
+job as failed. The manual input `macos_runner=self-hosted` skips the hosted job;
+the rule below about manual dispatch applies to it too.
+
+If the fallback job stays queued, the workflow's concurrency group holds later
+updates until the run starts or is cancelled.
+
+Only this workflow may use the self-hosted labels. Pull requests are limited to
+collaborators, and the runner itself refuses any other workflow, event, or ref.
+
 For a missed or failed update of an existing public tag, use the private release
 broker's bounded recovery in `deploy-only` mode with the exact version. Follow
 the broker owner's release-operations runbook. Do not dispatch the tap updater
