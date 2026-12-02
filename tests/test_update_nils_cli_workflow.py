@@ -1,4 +1,6 @@
+import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -68,22 +70,28 @@ class NilsCliRecoveryWorkflowTests(unittest.TestCase):
         self.assertIn("!cancelled() && needs.commit.result == 'success'", job("tap-release"))
 
 
-def selects_self_hosted(workflow: str) -> bool:
-    """True if any runner selector names `self-hosted` or the runner's own label."""
-    listing = False
-    for line in workflow.splitlines():
-        line = line.split("#", 1)[0].rstrip()
-        if "self-hosted" in line:
+def parse_workflow(path: Path) -> dict:
+    # Psych is part of Ruby, which is available on the CI runner. YAML 1.1
+    # resolves the unquoted GitHub Actions key "on" as true.
+    source = """require 'yaml'; require 'json'
+value = YAML.safe_load_file(ARGV[0], aliases: true)
+value['on'] = value.delete(true) if value.key?(true)
+puts JSON.generate(value)
+"""
+    return json.loads(subprocess.run(
+        ["ruby", "-e", source, str(path)], check=True, capture_output=True, text=True
+    ).stdout)
+
+
+def hosted_selector(value, job: dict) -> bool:
+    if isinstance(value, str):
+        if value.lower() in {"ubuntu-latest", "macos-latest"}:
             return True
-        selector = re.match(r"\s*(?:runs-on|runner_os):\s*(.*)$", line)
-        if selector:
-            if "brew-test" in selector.group(1):
-                return True
-            listing = not selector.group(1)
-        elif listing and re.match(r"\s*-\s*brew-test$", line):
-            return True
-        elif line and not line.lstrip().startswith("- "):
-            listing = False
+        if value == "${{ matrix.runner_os }}":
+            matrix = job.get("strategy", {}).get("matrix", {})
+            return (set(matrix) == {"runner_os"} and isinstance(matrix["runner_os"], list)
+                    and bool(matrix["runner_os"])
+                    and all(hosted_selector(item, {}) for item in matrix["runner_os"]))
     return False
 
 
@@ -91,18 +99,27 @@ class SelfHostedRunnerPolicyTests(unittest.TestCase):
     """A public repository's self-hosted runner must stay out of reach of pull requests."""
 
     def test_only_the_dispatch_only_update_workflow_selects_a_self_hosted_runner(self) -> None:
-        selecting = [
-            path.name
-            for path in sorted(WORKFLOW.parent.glob("*.y*ml"))
-            if selects_self_hosted(path.read_text(encoding="utf-8"))
-        ]
-        self.assertEqual(selecting, [WORKFLOW.name])
-
-        triggers = re.search(r"^on:\n((?:[ \t].*\n|\n)+)", WORKFLOW.read_text(encoding="utf-8"), re.M)
-        self.assertEqual(
-            set(re.findall(r"^  ([a-z_]+):", triggers.group(1), re.M)),
-            {"repository_dispatch", "workflow_dispatch"},
-        )
+        fallback_seen = False
+        for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
+            workflow = parse_workflow(path)
+            jobs = workflow["jobs"]
+            for name, job in jobs.items():
+                with self.subTest(workflow=path.name, job=name):
+                    if path.name == WORKFLOW.name and name == "brew-test-macos-fallback":
+                        self.assertEqual([label.lower() for label in job["runs-on"]],
+                                         ["self-hosted", "macos", "arm64", "brew-test"])
+                        triggers = workflow["on"]
+                        self.assertEqual(set(triggers), {"repository_dispatch", "workflow_dispatch"})
+                        fallback_seen = True
+                    elif path.name == "brew-test.yml" and name == "brew-test":
+                        self.assertEqual(set(workflow["on"]), {"workflow_call"})
+                        self.assertEqual(job.get("runs-on"), "${{ inputs.runner_os }}")
+                    elif "uses" in job:
+                        self.assertEqual(job["uses"], "./.github/workflows/brew-test.yml")
+                        self.assertTrue(hosted_selector(job.get("with", {}).get("runner_os"), job))
+                    else:
+                        self.assertTrue(hosted_selector(job.get("runs-on"), job))
+        self.assertTrue(fallback_seen)
 
 
 if __name__ == "__main__":
