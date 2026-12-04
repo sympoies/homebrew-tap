@@ -27,6 +27,14 @@ on:
         description: Exact tap main SHA approved by the recovery broker
         required: true
         type: string
+      macos_runner:
+        description: Where the macOS brew test runs (hosted falls back by itself)
+        required: false
+        default: hosted
+        type: choice
+        options:
+          - hosted
+          - self-hosted
 
 permissions:
   contents: write
@@ -109,22 +117,20 @@ jobs:
           path: Formula/nils-cli.rb
           if-no-files-found: error
 
-  brew-test:
-    name: Brew test (${{ matrix.runner_os }})
+  brew-test-linux:
+    name: Brew test (ubuntu-latest)
     needs:
       - prepare
-    runs-on: ${{ matrix.runner_os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner_os:
-          - macos-latest
-          - ubuntu-latest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
-    steps:
+    steps: &brew_test_steps
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download updated formula
         uses: actions/download-artifact@v4
@@ -160,11 +166,47 @@ jobs:
       - name: Test formula
         run: brew test sympoies/tap/nils-cli
 
+  brew-test-macos:
+    name: Brew test (macos-latest)
+    needs:
+      - prepare
+    if: inputs.macos_runner != 'self-hosted'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps: *brew_test_steps
+
+  # A hosted job that never gets a runner ends `cancelled` (a test failure ends
+  # `failure` and does not fall back). The run still reports the cancelled job.
+  brew-test-macos-fallback:
+    name: Brew test (macOS fallback)
+    needs:
+      - prepare
+      - brew-test-macos
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (inputs.macos_runner == 'self-hosted' || needs.brew-test-macos.result == 'cancelled')
+    runs-on: [self-hosted, macOS, ARM64, brew-test]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps: *brew_test_steps
+
   commit:
     name: Commit formula update
     needs:
       - prepare
-      - brew-test
+      - brew-test-linux
+      - brew-test-macos
+      - brew-test-macos-fallback
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      needs.brew-test-linux.result == 'success' &&
+      (needs.brew-test-macos.result == 'success' || needs.brew-test-macos-fallback.result == 'success')
     runs-on: ubuntu-latest
     outputs:
       commit_sha: ${{ steps.commit.outputs.commit_sha }}
@@ -240,6 +282,7 @@ jobs:
     needs:
       - prepare
       - commit
+    if: "!cancelled() && needs.commit.result == 'success'"
     runs-on: ubuntu-latest
     permissions:
       contents: write
