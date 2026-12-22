@@ -13,7 +13,8 @@ this tap provides their Homebrew formulae and casks.
 | `symphony-board` | Mac desktop client that connects to a running Symphony Board server | [sympoies/symphony-board](https://github.com/sympoies/symphony-board) |
 | `symphony-board-standalone` | Mac desktop app with a bundled backend | [sympoies/symphony-board](https://github.com/sympoies/symphony-board) |
 
-Both CLI formulae support macOS and Linux on ARM and Intel/AMD systems.
+`nils-cli` supports Apple Silicon Macs and Linux on ARM and Intel/AMD systems.
+`nils-alfred-cli` supports macOS and Linux on ARM and Intel/AMD systems.
 The Symphony Board casks require an Apple Silicon Mac running macOS Big Sur or
 later.
 

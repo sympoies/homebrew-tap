@@ -41,7 +41,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
-      tag: ${{ steps.meta.outputs.tag }}
       source_repo: ${{ steps.meta.outputs.source_repo }}
     steps:
       - name: Verify recovery workflow revision
@@ -63,25 +62,23 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_VERSION: ${{ github.event.client_payload.version }}
-          DISPATCH_TAG: ${{ github.event.client_payload.tag }}
           DISPATCH_SOURCE_REPO: ${{ github.event.client_payload.source_repo }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_SOURCE_REPO: ${{ inputs.source_repo }}
         run: |
           set -euo pipefail
 
+          # The dispatch payload tag is deliberately not read: no job consumes it,
+          # and the tap release tag is derived from the validated version below.
           if [[ "${EVENT_NAME}" == "repository_dispatch" ]]; then
             version="${DISPATCH_VERSION}"
-            tag="${DISPATCH_TAG}"
             source_repo="${DISPATCH_SOURCE_REPO:-sympoies/nils-cli}"
           else
             version="${INPUT_VERSION}"
-            tag=""
             source_repo="${INPUT_SOURCE_REPO:-sympoies/nils-cli}"
           fi
 
           version="${version#v}"
-          tag="${tag:-v${version}}"
           if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "error: invalid nils-cli version: ${version}" >&2
             exit 1
@@ -92,7 +89,6 @@ jobs:
           fi
 
           echo "version=${version}" >>"${GITHUB_OUTPUT}"
-          echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
           echo "source_repo=${source_repo}" >>"${GITHUB_OUTPUT}"
 
       - name: Update formula from release artifacts
