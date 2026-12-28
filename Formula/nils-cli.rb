@@ -7,18 +7,18 @@ class NilsCli < Formula
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.17/nils-cli-v1.47.17-aarch64-apple-darwin.tar.gz"
-      sha256 "90ed8e13ad161dbc713382abc110364915721365fee957cff0e99068107082d2"
+      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.18/nils-cli-v1.47.18-aarch64-apple-darwin.tar.gz"
+      sha256 "310f8d57775cdb4620477b8f13535f153762f4b6cabc94cc6f48c47d47110f47"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.17/nils-cli-v1.47.17-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "6cf4d1d9b54ae5370cc152bc2979818ea12d946d71c5aecfa6faedf7aac22d9c"
+      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.18/nils-cli-v1.47.18-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "2bff6f031f3cf5d04d92563ff8903367db2cbead3b0e9e0cd93a48a04894f807"
     else
-      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.17/nils-cli-v1.47.17-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "2b15c965ad62e85d25ea71c6645bc09c2055077824e6a5d6d7a2c8f015408790"
+      url "https://github.com/sympoies/nils-cli/releases/download/v1.47.18/nils-cli-v1.47.18-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "9ea7230e871a7a70b3d6090f9622899b6be0a255319aeacc5b86a46e91d6fef2"
     end
   end
 
