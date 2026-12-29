@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "symphony-board" do
-  version "1.27.25"
-  sha256 "8e647f9d52fcd0e823472530f5688f3eca9706a68362bd9b506e9502b66453cc"
+  version "1.27.26"
+  sha256 "40fcafec8c474bd34933db54271076cac5d996620ab2bcd1a59abffa3488ce39"
 
   url "https://github.com/sympoies/symphony-board/releases/download/v#{version}/Symphony-Board-v#{version}-macos-arm64-unsigned.zip"
   name "Symphony Board"
